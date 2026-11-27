@@ -122,6 +122,7 @@ export function IssueCertificate() {
       // 4. Sign and send via wallet adapter
       let signature: string;
       try {
+        setStep("submitting");
         signature = await sendTransaction(tx, connection, {
           skipPreflight: false,
           preflightCommitment: "confirmed",

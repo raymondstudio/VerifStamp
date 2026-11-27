@@ -10,7 +10,6 @@ import {
   TransactionInstruction,
   PublicKey,
   Transaction,
-  SendTransactionError,
 } from "@solana/web3.js";
 import {
   MEMO_PROGRAM_ID,
@@ -29,10 +28,10 @@ export interface VeriStampMemo {
 }
 
 export interface VerificationRecord {
-  memo: VeriStampMemo;
-  issuer: string;
-  slot: number;
-  blockTime: number | null | undefined;
+  memo: VeriStampMemo | null;
+  issuer: string | null;
+  slot: number | null;
+  blockTime: number | null;
   signature: string;
   confirmed: boolean;
 }
@@ -42,7 +41,7 @@ export type VerificationStatus =
   | "MISMATCH"
   | "INVALID_RECORD"
   | "PENDING"
-  | "LOADING";
+  | "NETWORK_ERROR";
 
 /**
  * Build the memo string.
@@ -107,6 +106,36 @@ export async function fetchVeriStampRecord(
 ): Promise<VerificationRecord | null> {
   const connection = getConnection();
 
+  let signatureStatus;
+  try {
+    const statusResponse = await connection.getSignatureStatuses(
+      [signature],
+      { searchTransactionHistory: true }
+    );
+    signatureStatus = statusResponse.value[0];
+  } catch (err) {
+    console.error("RPC status error:", err);
+    throw new Error(
+      "Failed to reach the Solana network. Check your connection and try again."
+    );
+  }
+
+  if (!signatureStatus) return null;
+  if (signatureStatus.err) return null;
+  if (
+    signatureStatus.confirmationStatus !== "confirmed" &&
+    signatureStatus.confirmationStatus !== "finalized"
+  ) {
+    return {
+      memo: null,
+      issuer: null,
+      slot: signatureStatus.slot,
+      blockTime: null,
+      signature,
+      confirmed: false,
+    };
+  }
+
   let txResponse;
   try {
     txResponse = await connection.getTransaction(signature, {
@@ -133,6 +162,7 @@ export async function fetchVeriStampRecord(
   }
 
   if (!txResponse) return null;
+  if (txResponse.meta?.err) return null;
 
   // Extract memo from instructions
   const message = txResponse.transaction.message;
@@ -143,6 +173,9 @@ export async function fetchVeriStampRecord(
 
   let memoString: string | null = null;
   let issuerKey: string | null = null;
+  const requiredSignerCount =
+    "header" in message ? message.header.numRequiredSignatures : 0;
+  const requiredSigners = accountKeys.slice(0, requiredSignerCount);
 
   const instructions =
     "instructions" in message
@@ -157,7 +190,6 @@ export async function fetchVeriStampRecord(
       // Decode memo data
       let raw: Uint8Array;
       if (typeof ix.data === "string") {
-        // base58-encoded
         const bs58 = await import("bs58");
         raw = bs58.default.decode(ix.data);
       } else {
@@ -165,9 +197,18 @@ export async function fetchVeriStampRecord(
       }
       memoString = new TextDecoder().decode(raw);
 
-      // The issuer is the first key in the transaction's signers
-      if (accountKeys.length > 0) {
-        issuerKey = accountKeys[0].toBase58();
+      const instructionWithAccounts =
+        ix as typeof ix & { accounts?: number[] };
+      const signer = instructionWithAccounts.accounts
+        ?.map((accountIndex) => accountKeys[accountIndex])
+        .find((account) =>
+          requiredSigners.some(
+            (requiredSigner) =>
+              requiredSigner.toBase58() === account?.toBase58()
+          )
+        );
+      if (signer) {
+        issuerKey = signer.toBase58();
       }
       break;
     }
@@ -176,7 +217,7 @@ export async function fetchVeriStampRecord(
   if (!memoString) return null;
 
   const parsedMemo = parseMemo(memoString);
-  if (!parsedMemo) return null;
+  if (!parsedMemo || !issuerKey) return null;
 
   return {
     memo: parsedMemo,

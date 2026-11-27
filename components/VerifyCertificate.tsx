@@ -103,6 +103,7 @@ export function VerifyCertificate() {
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "RPC error";
         setError(msg);
+        setStatus("NETWORK_ERROR");
         setLoading(false);
         return;
       }
@@ -118,6 +119,11 @@ export function VerifyCertificate() {
         setLoading(false);
         return;
       }
+      if (!record.memo) {
+        setStatus("INVALID_RECORD");
+        setLoading(false);
+        return;
+      }
 
       // 2. Hash the uploaded file locally
       const fileHash = await hashFile(file);
@@ -129,7 +135,7 @@ export function VerifyCertificate() {
         certRef: record.memo.certRef,
         onChainHash: record.memo.hash,
         fileHash,
-        issuer: record.issuer,
+        issuer: record.issuer || "Unknown",
         blockTime: record.blockTime,
         slot: record.slot,
       });
@@ -221,6 +227,23 @@ export function VerifyCertificate() {
                 <p className="text-sm text-blue-800">
                   The transaction has not yet reached the required confirmation
                   status. Please wait a moment and try again.
+                </p>
+              </div>
+            </div>
+          </div>
+        );
+      case "NETWORK_ERROR":
+        return (
+          <div className="card-padded border-red-300 bg-red-50 animate-slide-up">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-6 h-6 text-red-700 flex-shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-semibold text-red-900 text-base mb-1">
+                  NETWORK ERROR
+                </h3>
+                <p className="text-sm text-red-800">
+                  VeriStamp could not reach the Solana RPC endpoint. No verification
+                  result was produced. Check your connection and try again.
                 </p>
               </div>
             </div>

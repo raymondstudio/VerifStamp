@@ -1,0 +1,125 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 255 255 255;
+    --foreground: 10 10 10;
+  }
+
+  html {
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-white text-neutral-950;
+  }
+
+  * {
+    @apply border-neutral-200;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center gap-2 px-5 py-2.5 bg-green-800 text-white rounded-lg text-sm font-medium
+           hover:bg-green-700 active:bg-green-900 transition-colors duration-150 cursor-pointer
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center gap-2 px-5 py-2.5 bg-white text-neutral-900 rounded-lg text-sm font-medium
+           border border-neutral-200 hover:bg-neutral-50 active:bg-neutral-100 transition-colors duration-150 cursor-pointer
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 focus-visible:ring-offset-2
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 px-4 py-2 text-neutral-600 rounded-lg text-sm font-medium
+           hover:bg-neutral-100 hover:text-neutral-900 active:bg-neutral-200 transition-colors duration-150 cursor-pointer
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-300 focus-visible:ring-offset-2
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .card {
+    @apply bg-white rounded-xl border border-neutral-200 shadow-sm;
+  }
+
+  .card-padded {
+    @apply bg-white rounded-xl border border-neutral-200 shadow-sm p-6;
+  }
+
+  .input-field {
+    @apply w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-200 rounded-lg
+           focus:outline-none focus:ring-2 focus:ring-green-700 focus:border-transparent
+           placeholder:text-neutral-400 transition-shadow duration-150;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full;
+  }
+
+  .badge-green {
+    @apply badge bg-green-50 text-green-800 border border-green-200;
+  }
+
+  .badge-red {
+    @apply badge bg-red-50 text-red-800 border border-red-200;
+  }
+
+  .badge-yellow {
+    @apply badge bg-yellow-50 text-yellow-800 border border-yellow-200;
+  }
+
+  .badge-gray {
+    @apply badge bg-neutral-100 text-neutral-700 border border-neutral-200;
+  }
+
+  .mono {
+    @apply font-mono text-sm;
+  }
+
+  .section-label {
+    @apply text-xs font-semibold tracking-widest text-neutral-500 uppercase;
+  }
+}
+
+/* Wallet adapter overrides */
+.wallet-adapter-button {
+  background-color: #166534 !important;
+  border-radius: 8px !important;
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  height: 40px !important;
+  padding: 0 20px !important;
+}
+
+.wallet-adapter-button:hover {
+  background-color: #15803d !important;
+}
+
+.wallet-adapter-modal-wrapper {
+  background-color: #ffffff !important;
+  border-radius: 16px !important;
+  border: 1px solid #e5e5e5 !important;
+}
+
+.wallet-adapter-modal-title {
+  color: #0a0a0a !important;
+  font-family: 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+}
+
+.wallet-adapter-modal-list .wallet-adapter-button {
+  background-color: #f5f5f5 !important;
+  color: #0a0a0a !important;
+}
+
+.wallet-adapter-modal-list .wallet-adapter-button:hover {
+  background-color: #e5e5e5 !important;
+}

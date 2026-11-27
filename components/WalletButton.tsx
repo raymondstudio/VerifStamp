@@ -1,0 +1,92 @@
+"use client";
+
+import { useWallet } from "@solana/wallet-adapter-react";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { Wallet, ChevronDown, LogOut, Copy, Check } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { truncateSig } from "@/lib/crypto";
+
+export function WalletButton() {
+  const { connected, publicKey, disconnect, connecting } = useWallet();
+  const { setVisible } = useWalletModal();
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
+  if (!connected || !publicKey) {
+    return (
+      <button
+        className="btn-primary py-1.5 text-xs"
+        onClick={() => setVisible(true)}
+        disabled={connecting}
+      >
+        <Wallet className="w-3.5 h-3.5" />
+        {connecting ? "Connecting…" : "Connect Wallet"}
+      </button>
+    );
+  }
+
+  const address = publicKey.toBase58();
+
+  async function copyAddress() {
+    await navigator.clipboard.writeText(address);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        className="btn-secondary py-1.5 text-xs"
+        onClick={() => setDropdownOpen(!dropdownOpen)}
+      >
+        <span className="w-2 h-2 rounded-full bg-green-500" />
+        {truncateSig(address, 4)}
+        <ChevronDown className="w-3 h-3 text-neutral-400" />
+      </button>
+
+      {dropdownOpen && (
+        <div className="absolute right-0 mt-2 w-52 card shadow-lg py-1 z-50 animate-fade-in">
+          <div className="px-3 py-2 border-b border-neutral-100">
+            <p className="text-xs text-neutral-500 mb-1">Connected wallet</p>
+            <p className="font-mono text-xs text-neutral-900 break-all">
+              {truncateSig(address, 6)}
+            </p>
+          </div>
+          <button
+            className="w-full text-left px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50 flex items-center gap-2 transition-colors"
+            onClick={copyAddress}
+          >
+            {copied ? (
+              <Check className="w-3.5 h-3.5 text-green-600" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
+            {copied ? "Copied!" : "Copy address"}
+          </button>
+          <button
+            className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors"
+            onClick={() => {
+              disconnect();
+              setDropdownOpen(false);
+            }}
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Disconnect
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

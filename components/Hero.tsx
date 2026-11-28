@@ -13,14 +13,13 @@ export function Hero() {
 
         {/* Headline */}
         <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold text-neutral-950 leading-tight tracking-tight mb-5">
-          Certificate verification{" "}
-          <span className="text-green-800">you can trust</span>
+          Certificate integrity{" "}
+          <span className="text-green-800">you can verify</span>
         </h1>
 
         <p className="text-lg text-neutral-500 max-w-2xl mx-auto mb-10 leading-relaxed">
-          VeriStamp records a cryptographic fingerprint of every certificate on
-          the Solana blockchain. Anyone can independently verify authenticity —
-          no emails, no phone calls.
+          VeriStamp records a cryptographic fingerprint of a certificate on
+          Solana. Anyone can check whether a PDF matches that public record.
         </p>
 
         {/* CTA Buttons */}

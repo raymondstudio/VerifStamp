@@ -16,11 +16,10 @@ import {
   Download,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { hashFile, generateCertRef, truncateHash, truncateSig, isValidSignature } from "@/lib/crypto";
-import { buildMemoString, buildMemoInstruction } from "@/lib/memo";
+import { hashFile, generateCertRef, truncateHash } from "@/lib/crypto";
+import { buildMemoString, buildVeriStampTransaction } from "@/lib/memo";
 import { getExplorerUrl } from "@/lib/solana";
 import { saveRegistration } from "@/lib/storage";
-import { Transaction } from "@solana/web3.js";
 import { clsx } from "clsx";
 
 type Step =
@@ -52,6 +51,7 @@ export function IssueCertificate() {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<SuccessData | null>(null);
+  const [historyWarning, setHistoryWarning] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -114,10 +114,7 @@ export function IssueCertificate() {
       const { blockhash, lastValidBlockHeight } =
         await connection.getLatestBlockhash("confirmed");
 
-      const tx = new Transaction();
-      tx.add(buildMemoInstruction(memoString, publicKey));
-      tx.recentBlockhash = blockhash;
-      tx.feePayer = publicKey;
+      const tx = buildVeriStampTransaction(memoString, publicKey, blockhash);
 
       // 4. Sign and send via wallet adapter
       let signature: string;
@@ -162,16 +159,24 @@ export function IssueCertificate() {
       const verifyUrl = `${baseUrl}?sig=${signature}`;
 
       // 7. Save to localStorage
-      saveRegistration({
-        id: signature,
-        certRef,
-        hash,
-        signature,
-        issuer: publicKey.toBase58(),
-        registeredAt: new Date().toISOString(),
-        verifyUrl,
-        status: "confirmed",
-      });
+      try {
+        saveRegistration({
+          id: signature,
+          certRef,
+          hash,
+          signature,
+          issuer: publicKey.toBase58(),
+          registeredAt: new Date().toISOString(),
+          verifyUrl,
+          status: "confirmed",
+        });
+        setHistoryWarning(null);
+      } catch (storageError) {
+        console.error("Could not save registration history:", storageError);
+        setHistoryWarning(
+          "The transaction is confirmed, but this browser could not save it to local history. Keep the verification link or signature."
+        );
+      }
 
       setSuccessData({
         certRef,
@@ -212,6 +217,7 @@ export function IssueCertificate() {
     setStep("idle");
     setFile(null);
     setError(null);
+    setHistoryWarning(null);
     setSuccessData(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
@@ -220,6 +226,11 @@ export function IssueCertificate() {
   if (step === "success" && successData) {
     return (
       <div className="space-y-5 animate-slide-up">
+        {historyWarning && (
+          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200">
+            <p className="text-sm text-amber-800">{historyWarning}</p>
+          </div>
+        )}
         {/* Success header */}
         <div className="card-padded border-green-200 bg-green-50">
           <div className="flex items-start gap-3">

@@ -22,7 +22,7 @@ const steps = [
   {
     icon: CheckCircle,
     step: "04",
-    title: "Anyone can verify",
+    title: "Anyone can check the file",
     desc: "Share the QR code or verification link. The verifier uploads the original PDF and VeriStamp compares its fingerprint to the blockchain record.",
   },
 ];

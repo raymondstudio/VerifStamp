@@ -1,0 +1,96 @@
+{
+  "project": {
+    "name": "VeriStamp",
+    "description": "A browser application that records PDF SHA-256 fingerprints in Solana Devnet Memo Program transactions and verifies files against those public records.",
+    "objective": "Enable independent byte-integrity checks without uploading certificate files or claiming to authenticate issuers.",
+    "status": "Core flows exist in source. The npm lockfile is generated, the incomplete lucide-react package was restored, TypeScript validation passes, and the production build completes. Live-wallet checks and deployment remain unverified.",
+    "stack": {
+      "framework": "Next.js 15 App Router",
+      "ui": "React 18, TypeScript, Tailwind CSS 3",
+      "chain": "Solana Devnet with @solana/web3.js and Solana Wallet Adapter",
+      "wallet": "Phantom adapter configured",
+      "hash": "Browser Web Crypto SHA-256",
+      "history": "Browser localStorage, maximum 50 records",
+      "hosting_target": "Vercel"
+    }
+  },
+  "repository_structure": {
+    "app": "Next.js routes: home, issue, verify, history, global layout and CSS",
+    "components": "Wallet UI and issuance, verification, history, and marketing components",
+    "lib": "Hashing, memo parsing/transactions, Solana configuration, and local history helpers",
+    "docs": "Product requirements, architecture, development plan, AI context, and audit"
+  },
+  "architecture_decisions": [
+    "Use the existing Solana Memo Program for the MVP; no custom Rust/Anchor program is currently needed.",
+    "Do not use Solidity because the target chain is Solana.",
+    "Keep PDF bytes in the browser; record only a generated reference and SHA-256 digest in the transaction memo.",
+    "Use the transaction signature as the public verification lookup handle.",
+    "Use localStorage only as a convenience; verification reads Solana directly.",
+    "Do not add a database or API server until global search, accounts, or managed records require one."
+  ],
+  "memo_format": "VERISTAMP|v1|<certificate-reference>|<64-character-lowercase-sha256>",
+  "important_files": {
+    "components/IssueCertificate.tsx": "Local PDF selection and hashing, Memo transaction construction/submission, confirmation, QR and receipt UI",
+    "components/VerifyCertificate.tsx": "Signature input, Solana lookup, local hashing, comparison and verification states",
+    "components/WalletContextProvider.tsx": "Phantom adapter and Wallet Adapter RPC provider",
+    "components/RegistrationHistory.tsx": "Browser-local history UI",
+    "lib/crypto.ts": "Web Crypto hashing and display/input helpers",
+    "lib/memo.ts": "Memo format, Memo instruction, transaction retrieval and hash comparison",
+    "lib/solana.ts": "Memo Program ID, Devnet RPC connection and Explorer URLs",
+    "lib/storage.ts": "localStorage registration history",
+    "package.json": "Declared dependencies and npm scripts",
+    "README.md": "Developer setup and deployment steps"
+  },
+  "environment": {
+    "NEXT_PUBLIC_SOLANA_RPC_URL": "Optional public HTTPS Devnet JSON-RPC URL; otherwise code uses Solana's public Devnet endpoint. Any URL token is browser-visible.",
+    "network": "Solana Devnet is fixed in source; only the RPC endpoint is configurable."
+  },
+  "implemented_features": [
+    "App Router pages for issue, verify, and history",
+    "Browser SHA-256 fingerprinting",
+    "Versioned VeriStamp Memo record construction and parsing",
+    "Phantom Wallet Adapter connection and real transaction submission code",
+    "Confirmed-transaction lookup and memo/signer validation code",
+    "Verified, mismatch, invalid-record, pending, and network-error UI states",
+    "Verification URLs, SVG QR code download, and Explorer links",
+    "Browser-local registration history"
+  ],
+  "incomplete_or_unverified": [
+    "npm ls --depth=0 reports node-gyp-build as extraneous from an earlier interrupted install; all declared top-level dependencies resolve.",
+    "No automated test suite or test script is declared.",
+    "A live Phantom Devnet issue-and-verify workflow, including a modified PDF, has not been run.",
+    "The live Phantom Devnet workflow, including fresh-session verification of original and modified PDFs, has not been run.",
+    "Vercel deployment and post-deployment checks have not been performed."
+  ],
+  "security_requirements": [
+    "Never upload or persist PDF bytes in application services.",
+    "Never request, store, or reveal seed phrases or wallet private keys.",
+    "Treat memo contents and hashes as public.",
+    "A matching digest proves file-byte correspondence only; it does not prove issuer identity, accreditation, or truth of claims.",
+    "Do not treat RPC failure or missing data as a successful verification.",
+    "Do not put secrets in NEXT_PUBLIC_* variables."
+  ],
+  "deployment_requirements": [
+    "Install from package.json and commit the generated package-lock.json.",
+    "Set an optional public Devnet RPC endpoint in Vercel if needed.",
+    "Build and deploy the Next.js application on Vercel over HTTPS.",
+    "Validate wallet signing and verification against a fresh browser context after deployment."
+  ],
+  "coding_conventions": [
+    "Use TypeScript and existing App Router/component patterns.",
+    "Use browser Web Crypto for client-side file hashes.",
+    "Keep chain reads authoritative for verification; local history is not authoritative.",
+    "Keep changes focused and update directly related documentation."
+  ],
+  "instructions_for_future_agents": [
+    "Inspect source, package metadata, docs, and git status before editing.",
+    "Do not replace working architecture without a verified requirement.",
+    "Do not describe planned or untested behavior as complete.",
+    "Never simulate a transaction or verification result.",
+    "Keep credentials and wallet secrets out of code, logs, and project context.",
+    "Do not delete node_modules, lockfiles, or configuration files as a troubleshooting shortcut.",
+    "Do not repeat unbounded installs; identify the cause and stop after one controlled attempt.",
+    "Run relevant checks and report exact outcomes before claiming completion.",
+    "Update documentation when implementation or architecture changes."
+  ]
+}

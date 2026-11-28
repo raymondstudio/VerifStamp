@@ -1,5 +1,4 @@
-"use client";
-
+import { Suspense } from "react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { VerifyCertificate } from "@/components/VerifyCertificate";
@@ -14,11 +13,17 @@ export default function VerifyPage() {
             Verify a Certificate
           </h1>
           <p className="text-neutral-500 text-sm">
-            Upload the original PDF and provide the transaction signature to
-            verify its authenticity against the Solana blockchain record.
+            Upload a PDF and provide the transaction signature to compare its
+            fingerprint with the Solana blockchain record.
           </p>
         </div>
-        <VerifyCertificate />
+        <Suspense
+          fallback={
+            <p className="text-sm text-neutral-500">Loading verification form…</p>
+          }
+        >
+          <VerifyCertificate />
+        </Suspense>
       </main>
       <Footer />
     </div>

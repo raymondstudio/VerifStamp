@@ -3,9 +3,7 @@
  */
 import { Connection, clusterApiUrl, PublicKey } from "@solana/web3.js";
 
-export const SOLANA_NETWORK =
-  (process.env.NEXT_PUBLIC_SOLANA_NETWORK as "devnet" | "mainnet-beta") ||
-  "devnet";
+export const SOLANA_NETWORK = "devnet";
 
 export const SOLANA_RPC_URL =
   process.env.NEXT_PUBLIC_SOLANA_RPC_URL || clusterApiUrl("devnet");

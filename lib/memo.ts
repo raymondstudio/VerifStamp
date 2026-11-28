@@ -156,8 +156,11 @@ export async function fetchVeriStampRecord(
         commitment: "finalized",
         maxSupportedTransactionVersion: 0,
       });
-    } catch {
-      // fall through — return null
+    } catch (err) {
+      console.error("RPC error fetching finalized transaction:", err);
+      throw new Error(
+        "Failed to retrieve transaction from Solana. Please check your connection and try again."
+      );
     }
   }
 
@@ -223,7 +226,7 @@ export async function fetchVeriStampRecord(
     memo: parsedMemo,
     issuer: issuerKey || "Unknown",
     slot: txResponse.slot,
-    blockTime: txResponse.blockTime,
+    blockTime: txResponse.blockTime ?? null,
     signature,
     confirmed: true,
   };

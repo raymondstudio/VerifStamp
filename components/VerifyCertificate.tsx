@@ -38,8 +38,8 @@ export function VerifyCertificate() {
     onChainHash: string;
     fileHash: string;
     issuer: string;
-    blockTime: number | null | undefined;
-    slot: number;
+    blockTime: number | null;
+    slot: number | null;
   } | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -405,7 +405,7 @@ export function VerifyCertificate() {
             },
             {
               label: "Slot",
-              value: recordData.slot.toString(),
+              value: recordData.slot?.toString() ?? "Unknown",
               field: "slot",
             },
           ].map(({ label, value, field, mono }) => (

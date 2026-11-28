@@ -1,3 +1,5 @@
+import bs58 from "bs58";
+
 /**
  * Cryptographic utilities — all processing happens in the browser.
  * No files are ever uploaded to a server.
@@ -56,15 +58,12 @@ export function truncateSig(sig: string, chars = 8): string {
 }
 
 /**
- * Validate a Solana transaction signature (base58, 87-88 chars).
+ * Validate a base58-encoded 64-byte Solana transaction signature.
  */
 export function isValidSignature(sig: string): boolean {
-  if (!/^[1-9A-HJ-NP-Za-km-z]{87,88}$/.test(sig)) return false;
+  if (!/^[1-9A-HJ-NP-Za-km-z]+$/.test(sig)) return false;
   try {
-    // Solana signatures are 64-byte Ed25519 signature encodings.
-    // base58 validation prevents malformed 87–88 character strings.
-    const decoded = sig.match(/[1-9A-HJ-NP-Za-km-z]/g)?.length;
-    return decoded === sig.length;
+    return bs58.decode(sig).length === 64;
   } catch {
     return false;
   }

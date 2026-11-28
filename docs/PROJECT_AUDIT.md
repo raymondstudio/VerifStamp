@@ -1,45 +1,62 @@
-# VeriStamp Project Audit
+# VeriStamp repository audit
 
-## Repository findings
+## Assessment scope
 
-### Critical
+Reviewed the package manifest and configuration, README and environment variable names, app routes, components, Solana and storage helpers, and existing project documentation. Local environment values were not copied into documentation. The repository working tree was clean at the start of this work.
 
-- The initial build could not resolve `next` because dependencies were not fully installed. Dependency declarations and package lock state are now being repaired.
-- Verification must trust only a successful, confirmed Solana transaction. The verifier now checks signature status, transaction success, the Memo Program, the v1 memo format, and a required transaction signer.
-- Verification RPC failures are represented explicitly and never treated as a successful or mismatched record.
+## Implemented in source
 
-### High
+- Next.js App Router home, issue, verify, and history routes.
+- PDF selection with MIME/extension hint, non-empty check, and 10 MiB size limit.
+- Browser Web Crypto SHA-256 calculation.
+- Versioned `VERISTAMP|v1|<reference>|<hash>` Memo Program instruction construction.
+- Phantom Wallet Adapter transaction submission and confirmation flow.
+- Solana signature and transaction lookup with memo parsing and signer checks.
+- Hash comparison and verified, mismatch, invalid-record, pending, and network-error UI states.
+- Signature-based verification URLs, SVG QR generation/download, and Solana Explorer links.
+- Browser-local registration history capped at 50 entries.
 
-- The application was declared for React 18 with Next.js 15.0.3; dependencies have been aligned to maintained Next.js 15 and React 19 versions.
-- The unused wallet-adapter-wallets package was removed. Phantom remains the default direct wallet adapter.
-- The Google-hosted/Next font setup can fail during offline builds; the layout now uses system fonts.
-- Next.js webpack fallback overrides for crypto and network modules were unnecessary and have been removed.
+These are source-level findings. A feature's presence in code does not establish that it has passed a live wallet or deployed-browser test.
 
-### Medium
+## Findings requiring correction or validation
 
-- PDF processing is local only. Both issue and verify enforce PDF MIME/name and a 10 MB size limit.
-- Registration history is browser-local and is clearly identified as not a global issuer database.
-- Public verification links contain only the transaction signature.
-- The RPC endpoint must be HTTPS and public in browser code. Private keys and secrets must not be configured in Next.js public variables.
+### Dependency and build status
 
-## Implementation checklist
+- The trailing comma after `autoprefixer` in `package.json` has been removed, and the manifest parses as JSON.
+- `package-lock.json` was generated after the interrupted install. Commit it with `package.json` so deployments use a reproducible dependency graph.
+- `node_modules/next/package.json` existed and reported Next.js `15.5.7`; this does not prove that the entire dependency tree is consistent.
+- The manifest declares Next.js `^15.5.7`, React and React DOM `^18.3.1`. The earlier audit statement that React 19 was installed/aligned was unsupported by the manifest.
+- The `lint` script runs `tsc --noEmit`; no dedicated ESLint script or automated test script is defined.
+- The interrupted install left `lucide-react@0.513.0` without its declared `dist/lucide-react.d.ts` file. Restoring that exact package archive resolved the issue.
+- TypeScript validation passed with `node --max-old-space-size=512 .\node_modules\typescript\bin\tsc --noEmit`.
+- The production build passed with `node --max-old-space-size=1024 .\node_modules\next\dist\bin\next build`; all app routes were generated.
+- `npm ls --depth=0` resolves declared packages and reports `node-gyp-build` as an extraneous package left by the interrupted installation.
 
-1. [Done] Repair and normalize dependencies.
-2. [Done] Use Solana Devnet with a configurable public RPC endpoint.
-3. [Done] Build versioned `VERISTAMP|v1|CERTIFICATE_REFERENCE|SHA256_HASH` memo transactions.
-4. [Done] Sign and submit transactions with the connected wallet.
-5. [Done] Confirm transactions and persist browser-local registration history.
-6. [Done] Fetch and validate actual transactions for public verification links.
-7. [Done] Validate Memo Program instructions, successful status, memo format, hash, and signer.
-8. [Done] Display VERIFIED, MISMATCH, INVALID RECORD, PENDING, and NETWORK ERROR states.
-9. [Done] Generate and download QR codes and provide Explorer links.
-10. [Done] Document local setup and Vercel deployment.
-11. [Pending real credentials] Execute wallet/Devnet and deployed-browser workflow tests.
+### Application behavior
 
-## Security validation
+- `VerifyCertificate` calls `useSearchParams`; the production build passed with the component inside a Suspense boundary.
+- The finalized-transaction fallback in `fetchVeriStampRecord` previously swallowed RPC errors; it now surfaces them as network errors.
+- Devnet is now fixed in source for RPC fallback and Explorer URLs; wallet and verification RPC configuration share the same URL constant.
+- Home and verify copy now describe file-fingerprint comparison rather than issuer authentication.
+- localStorage access can fail or contain malformed values. Registration history is a local convenience and must not be used as authoritative verification data.
+- The UI accepts a PDF MIME type or filename extension but does not parse the PDF structure. This is a user-input check, not content authentication.
 
-- PDF bytes are never uploaded or sent to an application server.
-- No wallet private key is requested or stored.
-- Verification does not read the browser-local registration history.
-- A hash match proves byte-level identity with the registered file. It does not prove issuer identity or institutional legitimacy.
-- Re-exporting, metadata changes, compression, or PDF editing can change the SHA-256 hash.
+## Trust and privacy
+
+- PDF bytes are read in the browser for hashing. The reviewed source contains no application upload endpoint.
+- The memo exposes a generated reference and document digest on the public ledger.
+- The wallet signer address proves that a key authorized the transaction; it does not identify a real-world issuer.
+- Any RPC provider token in a `NEXT_PUBLIC_SOLANA_RPC_URL` is visible to browser users and needs provider-side restrictions.
+- Verification must treat RPC failure, a failed transaction, an unconfirmed transaction, and an invalid memo as distinct outcomes. Only a fetched valid record with a matching digest may produce `VERIFIED`.
+
+## Deployment status
+
+The project targets Vercel and uses direct client-side RPC calls. No Vercel configuration or deployment evidence was found. A successful local production build and live Devnet verification are prerequisites to claiming deployment readiness.
+
+## Work completed in this pass
+
+- Replaced the placeholder PRD, architecture, development plan, AI starter, and build-context JSON with VeriStamp-specific documentation.
+- Updated the README and this audit to describe source capabilities without claiming unverified execution.
+- Added a Suspense boundary around the verification component that reads query parameters, corrected RPC fallback error handling, validated base58 signatures as 64-byte values, and kept confirmed issuance successful when local history storage fails.
+- TypeScript validation and the production build now pass after restoring Lucide's declaration file. The generated `package-lock.json` should be committed.
+- A real wallet/Devnet workflow and Vercel deployment remain untested.

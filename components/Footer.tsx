@@ -11,7 +11,7 @@ export function Footer() {
           </div>
           <span className="font-medium text-neutral-600">VeriStamp</span>
           <span>·</span>
-          <span>Trust the certificate. Verify the proof.</span>
+          <span>Record the fingerprint. Check the file.</span>
         </div>
         <div className="flex items-center gap-4">
           <Link

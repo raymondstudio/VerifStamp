@@ -3,13 +3,13 @@ import "./globals.css";
 import { WalletContextProvider } from "@/components/WalletContextProvider";
 
 export const metadata: Metadata = {
-  title: "VeriStamp — Blockchain Certificate Verification",
+  title: "VeriStamp | Certificate integrity on Solana",
   description:
-    "Issue and verify tamper-evident digital certificates on Solana. Trust the certificate. Verify the proof.",
+    "Record PDF fingerprints on Solana Devnet and compare files with public transaction records.",
   openGraph: {
-    title: "VeriStamp — Blockchain Certificate Verification",
+    title: "VeriStamp | Certificate integrity on Solana",
     description:
-      "Issue and verify tamper-evident digital certificates on Solana.",
+      "Record PDF fingerprints on Solana Devnet and compare files with public transaction records.",
     type: "website",
   },
 };

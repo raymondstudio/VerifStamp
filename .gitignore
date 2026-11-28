@@ -14,7 +14,7 @@ seed phrases.txt
 
 # production
 /build
-
+/video src/
 # misc
 .DS_Store
 *.pem

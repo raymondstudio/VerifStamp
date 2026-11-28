@@ -34,40 +34,41 @@ These are workflow roles, not identity categories verified by VeriStamp.
 
 ## MVP scope
 
-The current application includes a home page and `/issue`, `/verify`, and `/history` routes. It uses Phantom through Solana Wallet Adapter, browser Web Crypto for SHA-256, the Solana Memo Program for the record, localStorage for an optional local history, and a QR code for sharing.
+The application includes home, `/issue`, `/verify`, `/history`, and `/getting-started` routes. It uses Solana Wallet Adapter with the Phantom adapter and auto-discovery of compatible wallet-standard wallets, browser Web Crypto for SHA-256, the Solana Memo Program for the record, localStorage for optional local history, and a QR code for sharing. A visible diagnostics panel reports Phantom detection, connection state, address, Devnet RPC health, and balance. The app checks the RPC genesis hash and refuses a non-Devnet endpoint.
 
-The app is configured for Devnet. Registration requires a connected wallet with Devnet SOL for transaction fees. Verification reads the blockchain directly and does not depend on the registration history.
+The app is configured for Devnet. Registration requires a connected wallet, Devnet SOL for transaction fees, and user confirmation that Phantom is set to Solana Devnet. The wallet adapter does not expose Phantom's selected cluster. Verification reads the blockchain directly and does not depend on a wallet or registration history.
 
 ## Functional requirements
 
-1. The application must let a user connect and disconnect a Phantom wallet.
-2. Issuance must accept a non-empty PDF selection up to 10 MiB and calculate SHA-256 in the browser.
-3. Issuance must build a versioned memo in the form `VERISTAMP|v1|<certificate-reference>|<sha256-hex>`.
-4. The connected wallet must sign the memo transaction. The app must submit it to Solana Devnet and wait for confirmation before displaying a confirmed registration.
-5. After confirmation, the app must show the digest, certificate reference, issuer public key, signature, Explorer link, verification URL, and QR code.
-6. Verification must use the supplied signature to fetch a transaction from the configured Solana RPC endpoint. Client-submitted hash values must not be trusted as the on-chain record.
-7. Verification must check successful transaction status, the Memo Program instruction, the VeriStamp memo format, a valid SHA-256 field, and a signer attached to the memo instruction.
+1. The application must let a user connect and disconnect Phantom or another detected compatible Solana wallet. It must show connection state, loading, rejected requests, missing extensions, and unsupported wallet states.
+2. The application and all on-chain reads and transactions must use Solana Devnet. `NEXT_PUBLIC_SOLANA_NETWORK` accepts only `devnet`; `NEXT_PUBLIC_SOLANA_RPC_URL` can select a dedicated Devnet RPC. Before issuing or verifying, the app must confirm that the endpoint reports the Devnet genesis hash.
+3. Issuance must check wallet balance, accept a non-empty PDF up to 10 MiB, calculate SHA-256 in the browser, and preview the generated reference and fingerprint before requesting approval.
+4. Issuance must build a versioned memo in the form `VERISTAMP|v1|<certificate-reference>|<sha256-hex>`, set the wallet as fee payer and signer, submit to Devnet, and wait for confirmation before showing success.
+5. After confirmation, the app must show the digest, certificate reference, issuer public key, actual transaction signature, Explorer link, verification URL, and QR code.
+6. Verification must use the supplied signature to fetch a transaction from the configured Devnet RPC endpoint. It must not depend on wallet connection, localStorage, or a client-supplied digest.
+7. Verification must check successful transaction status, the Memo Program instruction, the VeriStamp memo format, a valid SHA-256 field, and a signer attached to the memo instruction. The link must show the certificate reference after record retrieval, before a PDF is selected.
 8. The verifier must compute the selected file's digest locally and show `VERIFIED` only when it matches the fetched memo. A different digest must show `MISMATCH`.
 9. Missing or invalid records, pending transactions, and RPC failures must be distinguishable from a successful match.
 10. The app may store the last 50 confirmed registrations in the current browser's localStorage. The history must not be required for independent verification.
 11. A confirmed registration must provide a URL with the transaction signature in the `sig` query parameter and a downloadable QR code pointing to that URL.
+12. The `/getting-started` page and in-app Help link must explain Phantom setup, Devnet funding, registration, verification, and common errors.
 
 ## Issuance workflow
 
-1. The issuer opens `/issue` and connects Phantom.
+1. The issuer opens `/issue`, connects a wallet, and confirms Phantom is configured for Devnet. The site cannot inspect Phantom's selected cluster; the issuer confirms it manually.
 2. The issuer selects a PDF. The application checks its reported MIME type or `.pdf` extension, non-zero size, and 10 MiB limit.
-3. The browser reads the PDF bytes and computes a lowercase, 64-character SHA-256 digest using `crypto.subtle`.
-4. VeriStamp creates a reference and constructs the `VERISTAMP|v1|...` memo.
-5. The app requests a recent blockhash, creates a Memo Program instruction with the wallet as a required signer, and submits the transaction through Wallet Adapter.
-6. The wallet asks the issuer to approve and pay the network fee. VeriStamp displays success only after confirmation reports no transaction error.
+3. The browser reads the PDF bytes, computes a lowercase, 64-character SHA-256 digest using `crypto.subtle`, and previews the digest and generated reference.
+4. The app checks the configured RPC genesis hash and wallet balance before enabling registration.
+5. The app requests a recent Devnet blockhash, creates a Memo Program instruction with the connected wallet as fee payer and required signer, and submits the transaction through Wallet Adapter.
+6. The wallet asks the issuer to approve and pay the network fee. VeriStamp displays success only after Devnet confirmation reports no transaction error.
 7. The app builds the verification URL and QR code, then attempts to add the record to local browser history.
 
 Acceptance: the confirmed signature resolves to a successful Devnet transaction whose signed Memo Program instruction contains the same reference and digest. A failed or rejected transaction must not be represented as a confirmed registration.
 
 ## Verification workflow
 
-1. A recipient opens `/verify` or follows a shared URL containing `?sig=...`.
-2. The recipient selects the PDF to check.
+1. A recipient opens `/verify` or follows a shared URL containing `?sig=...`. VeriStamp fetches the transaction from Devnet and displays the reference before file selection.
+2. The recipient selects the PDF to check. No wallet is needed.
 3. The app validates the signature's input format and queries Solana for signature status and transaction data.
 4. It rejects failed transactions and transactions without a valid, signed VeriStamp memo. An unconfirmed transaction is presented as pending. RPC errors must appear as network errors.
 5. The browser hashes the selected PDF and compares its digest with the on-chain digest.
@@ -95,8 +96,8 @@ Acceptance: an unchanged byte-for-byte file matches; a changed file does not. Re
 ## Non-functional requirements and constraints
 
 - The application is a Next.js App Router client-facing web app deployed to Vercel.
-- Browser support must include Web Crypto and a Solana Wallet Adapter-compatible browser wallet; the configured adapter is Phantom.
-- The MVP is Devnet-only and depends on Solana RPC availability and rate limits.
+- Browser support must include Web Crypto and a Solana Wallet Adapter-compatible browser wallet. Phantom is configured, and compatible wallet-standard wallets are auto-discovered.
+- The MVP is Devnet-only and depends on Solana RPC availability and rate limits. The application validates the Devnet genesis hash; the user must select Devnet in Phantom because the wallet adapter does not expose its selected cluster.
 - Selected files are limited to 10 MiB in the current UI.
 - No application backend, account system, or database is required for the MVP.
 - A production deployment and a full live-wallet workflow still require explicit external validation; local builds alone do not prove that the Devnet workflow works.

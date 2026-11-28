@@ -11,6 +11,7 @@ const navLinks = [
   { href: "/issue", label: "Issue" },
   { href: "/verify", label: "Verify" },
   { href: "/history", label: "History" },
+  { href: "/getting-started", label: "Help" },
 ];
 
 export function Navbar() {

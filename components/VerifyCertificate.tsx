@@ -16,7 +16,12 @@ import {
   Check,
 } from "lucide-react";
 import { hashFile, truncateHash, truncateSig, isValidSignature } from "@/lib/crypto";
-import { fetchVeriStampRecord, compareHashes, VerificationStatus } from "@/lib/memo";
+import {
+  fetchVeriStampRecord,
+  compareHashes,
+  VerificationRecord,
+  VerificationStatus,
+} from "@/lib/memo";
 import { getExplorerUrl } from "@/lib/solana";
 import { formatDate } from "@/lib/crypto";
 import { clsx } from "clsx";
@@ -31,8 +36,11 @@ export function VerifyCertificate() {
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [lookupLoading, setLookupLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<VerificationStatus | null>(null);
+  const [blockchainRecord, setBlockchainRecord] =
+    useState<VerificationRecord | null>(null);
   const [recordData, setRecordData] = useState<{
     certRef: string;
     onChainHash: string;
@@ -49,6 +57,53 @@ export function VerifyCertificate() {
     const sig = searchParams.get("sig");
     if (sig) setSignature(sig);
   }, [searchParams]);
+
+  useEffect(() => {
+    let active = true;
+    const trimmedSig = signature.trim();
+    setBlockchainRecord(null);
+    setStatus(null);
+    setError(null);
+
+    if (!isValidSignature(trimmedSig)) {
+      setLookupLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    setLookupLoading(true);
+    void fetchVeriStampRecord(trimmedSig)
+      .then((record) => {
+        if (!active) return;
+        if (!record) {
+          setStatus("INVALID_RECORD");
+        } else if (!record.confirmed) {
+          setStatus("PENDING");
+        } else if (!record.memo) {
+          setStatus("INVALID_RECORD");
+        } else {
+          setBlockchainRecord(record);
+        }
+      })
+      .catch((lookupError: unknown) => {
+        if (!active) return;
+        console.error("Could not retrieve verification record:", lookupError);
+        setError(
+          lookupError instanceof Error
+            ? lookupError.message
+            : "Could not retrieve the blockchain record."
+        );
+        setStatus("NETWORK_ERROR");
+      })
+      .finally(() => {
+        if (active) setLookupLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [signature]);
 
   function validateFile(f: File): string | null {
     if (f.type !== "application/pdf" && !f.name.toLowerCase().endsWith(".pdf")) {
@@ -96,34 +151,32 @@ export function VerifyCertificate() {
     setRecordData(null);
 
     try {
-      // 1. Fetch on-chain record — NEVER trust client data
-      let record;
-      try {
-        record = await fetchVeriStampRecord(trimmedSig);
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "RPC error";
-        setError(msg);
-        setStatus("NETWORK_ERROR");
-        setLoading(false);
-        return;
+      let record: VerificationRecord | null = blockchainRecord;
+      if (!record) {
+        try {
+          record = await fetchVeriStampRecord(trimmedSig);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : "RPC error";
+          setError(msg);
+          setStatus("NETWORK_ERROR");
+          return;
+        }
       }
 
       if (!record) {
         setStatus("INVALID_RECORD");
-        setLoading(false);
         return;
       }
 
       if (!record.confirmed) {
         setStatus("PENDING");
-        setLoading(false);
         return;
       }
       if (!record.memo) {
         setStatus("INVALID_RECORD");
-        setLoading(false);
         return;
       }
+      setBlockchainRecord(record);
 
       // 2. Hash the uploaded file locally
       const fileHash = await hashFile(file);
@@ -259,7 +312,7 @@ export function VerifyCertificate() {
       {/* Transaction signature input */}
       <div>
         <label className="block text-sm font-medium text-neutral-900 mb-1.5">
-          Transaction Signature
+          Transaction signature
         </label>
         <input
           type="text"
@@ -268,6 +321,7 @@ export function VerifyCertificate() {
           value={signature}
           onChange={(e) => {
             setSignature(e.target.value);
+            setBlockchainRecord(null);
             setStatus(null);
             setError(null);
           }}
@@ -277,6 +331,26 @@ export function VerifyCertificate() {
           <code className="bg-neutral-100 px-1 rounded">?sig=</code>
         </p>
       </div>
+
+      {lookupLoading && (
+        <div className="card-padded flex items-center gap-3" role="status">
+          <Loader2 className="h-4 w-4 animate-spin text-green-800" />
+          <p className="text-sm text-neutral-700">
+            Retrieving the certificate record from Solana Devnet…
+          </p>
+        </div>
+      )}
+      {blockchainRecord?.memo && (
+        <div className="card-padded">
+          <p className="text-xs text-neutral-500">Certificate reference</p>
+          <p className="mt-1 break-all font-mono text-sm text-neutral-950">
+            {blockchainRecord.memo.certRef}
+          </p>
+          <p className="mt-2 text-xs text-neutral-500">
+            Record retrieved from Solana Devnet. Select the original PDF to compare its fingerprint. No wallet is needed.
+          </p>
+        </div>
+      )}
 
       {/* Drop zone */}
       <div>
@@ -358,7 +432,7 @@ export function VerifyCertificate() {
       <button
         className="btn-primary w-full py-3"
         onClick={handleVerify}
-        disabled={!file || !signature.trim() || loading}
+        disabled={!file || !signature.trim() || loading || lookupLoading}
       >
         {loading ? (
           <>

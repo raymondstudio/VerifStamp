@@ -3,10 +3,15 @@
  */
 import { Connection, clusterApiUrl, PublicKey } from "@solana/web3.js";
 
-export const SOLANA_NETWORK = "devnet";
+const configuredNetwork = process.env.NEXT_PUBLIC_SOLANA_NETWORK;
 
+export const SOLANA_NETWORK = "devnet" as const;
+export const SOLANA_DEVNET_GENESIS_HASH =
+  "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
+
+const configuredRpcUrl = process.env.NEXT_PUBLIC_SOLANA_RPC_URL?.trim();
 export const SOLANA_RPC_URL =
-  process.env.NEXT_PUBLIC_SOLANA_RPC_URL || clusterApiUrl("devnet");
+  configuredRpcUrl || clusterApiUrl("devnet");
 
 export const MEMO_PROGRAM_ID = new PublicKey(
   "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
@@ -31,4 +36,20 @@ export function getConnection(): Connection {
     commitment: "confirmed",
     confirmTransactionInitialTimeout: 60000,
   });
+}
+
+export async function assertDevnetConnection(
+  connection: Connection
+): Promise<void> {
+  if (configuredNetwork && configuredNetwork !== SOLANA_NETWORK) {
+    throw new Error(
+      "VeriStamp only supports Solana Devnet. Set NEXT_PUBLIC_SOLANA_NETWORK=devnet."
+    );
+  }
+  const genesisHash = await connection.getGenesisHash();
+  if (genesisHash !== SOLANA_DEVNET_GENESIS_HASH) {
+    throw new Error(
+      "The configured RPC endpoint is not Solana Devnet. Change NEXT_PUBLIC_SOLANA_RPC_URL to a Devnet endpoint before continuing."
+    );
+  }
 }

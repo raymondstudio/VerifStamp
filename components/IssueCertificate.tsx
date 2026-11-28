@@ -18,9 +18,14 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import { hashFile, generateCertRef, truncateHash } from "@/lib/crypto";
 import { buildMemoString, buildVeriStampTransaction } from "@/lib/memo";
-import { getExplorerUrl } from "@/lib/solana";
+import {
+  assertDevnetConnection,
+  getExplorerUrl,
+  SOLANA_NETWORK,
+} from "@/lib/solana";
 import { saveRegistration } from "@/lib/storage";
 import { clsx } from "clsx";
+import Link from "next/link";
 
 type Step =
   | "idle"
@@ -41,20 +46,27 @@ interface SuccessData {
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+const MINIMUM_ISSUANCE_LAMPORTS = 10_000;
 
-export function IssueCertificate() {
+export function IssueCertificate({ walletReady }: { walletReady: boolean }) {
   const { publicKey, sendTransaction, connected } = useWallet();
   const { setVisible } = useWalletModal();
   const { connection } = useConnection();
 
   const [step, setStep] = useState<Step>("idle");
   const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<{ certRef: string; hash: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<SuccessData | null>(null);
   const [historyWarning, setHistoryWarning] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewRequestRef = useRef(0);
+  const isTransactionInProgress =
+    step === "awaiting-signature" ||
+    step === "submitting" ||
+    step === "confirming";
 
   function validateFile(f: File): string | null {
     if (f.type !== "application/pdf" && !f.name.toLowerCase().endsWith(".pdf")) {
@@ -69,15 +81,32 @@ export function IssueCertificate() {
     return null;
   }
 
-  function handleFileChange(f: File) {
+  async function handleFileChange(f: File) {
     const validationError = validateFile(f);
     if (validationError) {
       setError(validationError);
       return;
     }
+    const requestId = ++previewRequestRef.current;
     setFile(f);
+    setPreview(null);
     setError(null);
-    setStep("file-selected");
+    setStep("hashing");
+    try {
+      const hash = await hashFile(f);
+      if (requestId !== previewRequestRef.current) return;
+      setPreview({ certRef: generateCertRef(), hash });
+      setStep("file-selected");
+    } catch (previewError) {
+      if (requestId !== previewRequestRef.current) return;
+      console.error("Could not prepare certificate preview:", previewError);
+      setError(
+        previewError instanceof Error
+          ? previewError.message
+          : "Could not read the selected PDF."
+      );
+      setStep("file-selected");
+    }
   }
 
   const handleDrop = useCallback((e: React.DragEvent) => {
@@ -97,14 +126,24 @@ export function IssueCertificate() {
   }, []);
 
   async function handleRegister() {
-    if (!file || !publicKey) return;
+    if (!file || !preview || !publicKey) return;
     setError(null);
 
     try {
-      // 1. Hash the file
-      setStep("hashing");
-      const hash = await hashFile(file);
-      const certRef = generateCertRef();
+      if (!walletReady) {
+        throw new Error(
+          "Complete the wallet and Devnet checks above before registering."
+        );
+      }
+      await assertDevnetConnection(connection);
+      const balance = await connection.getBalance(publicKey, "confirmed");
+      if (balance < MINIMUM_ISSUANCE_LAMPORTS) {
+        throw new Error(
+          "Your Devnet balance is insufficient. Obtain free test SOL from https://faucet.solana.com/ and check the balance again."
+        );
+      }
+
+      const { hash, certRef } = preview;
 
       // 2. Build memo
       const memoString = buildMemoString(certRef, hash);
@@ -214,8 +253,10 @@ export function IssueCertificate() {
   }
 
   function reset() {
+    previewRequestRef.current += 1;
     setStep("idle");
     setFile(null);
+    setPreview(null);
     setError(null);
     setHistoryWarning(null);
     setSuccessData(null);
@@ -383,11 +424,18 @@ export function IssueCertificate() {
       {!connected && (
         <div className="card-padded text-center border-dashed">
           <p className="text-sm text-neutral-500 mb-4">
-            Connect your Solana wallet to issue a certificate.
+            Connect a Solana wallet, switch Phantom to Devnet, and check your balance before issuing.
           </p>
           <button className="btn-primary" onClick={() => setVisible(true)}>
             Connect Wallet
           </button>
+          <p className="mt-3 text-xs text-neutral-500">
+            New to Phantom?{" "}
+            <Link className="text-green-800 underline" href="/getting-started">
+              Follow the wallet setup guide
+            </Link>
+            .
+          </p>
         </div>
       )}
 
@@ -400,7 +448,8 @@ export function IssueCertificate() {
             : file
             ? "border-green-400 bg-green-50"
             : "border-neutral-300 bg-neutral-50 hover:border-neutral-400 hover:bg-white",
-          !connected && "opacity-50 pointer-events-none"
+            (!connected || isTransactionInProgress) &&
+              "opacity-50 pointer-events-none"
         )}
         onDrop={handleDrop}
         onDragOver={handleDragOver}
@@ -412,6 +461,7 @@ export function IssueCertificate() {
           type="file"
           accept="application/pdf,.pdf"
           className="hidden"
+          disabled={isTransactionInProgress}
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (f) handleFileChange(f);
@@ -426,6 +476,7 @@ export function IssueCertificate() {
             </p>
             <button
               className="mt-2 btn-ghost text-xs py-1"
+              disabled={isTransactionInProgress}
               onClick={(e) => {
                 e.stopPropagation();
                 reset();
@@ -451,6 +502,30 @@ export function IssueCertificate() {
           </div>
         )}
       </div>
+
+      {preview && (
+        <section
+          className="card divide-y divide-neutral-100"
+          aria-label="Certificate preview"
+        >
+          <div className="px-4 py-3">
+            <h2 className="text-sm font-semibold text-neutral-900">
+              Certificate preview
+            </h2>
+            <p className="mt-1 text-xs text-neutral-500">
+              Review this reference and fingerprint. Only these values are written on-chain; your PDF stays in this browser.
+            </p>
+          </div>
+          <div className="px-4 py-3">
+            <p className="text-xs text-neutral-500">Certificate reference</p>
+            <p className="mt-1 font-mono text-sm text-neutral-900">{preview.certRef}</p>
+          </div>
+          <div className="px-4 py-3">
+            <p className="text-xs text-neutral-500">SHA-256 fingerprint</p>
+            <p className="mt-1 break-all font-mono text-xs text-neutral-900">{preview.hash}</p>
+          </div>
+        </section>
+      )}
 
       {/* Error */}
       {error && (
@@ -494,29 +569,25 @@ export function IssueCertificate() {
         onClick={handleRegister}
         disabled={
           !file ||
+          !preview ||
+          !walletReady ||
           !connected ||
-          step === "hashing" ||
-          step === "awaiting-signature" ||
-          step === "submitting" ||
-          step === "confirming"
+          isTransactionInProgress ||
+          step === "hashing"
         }
       >
-        {step === "hashing" ||
-        step === "awaiting-signature" ||
-        step === "submitting" ||
-        step === "confirming" ? (
+        {step === "hashing" || isTransactionInProgress ? (
           <>
             <Loader2 className="w-4 h-4 animate-spin" />
             Processing…
           </>
         ) : (
-          <>Register on Solana</>
+          <>Register on Devnet</>
         )}
       </button>
 
       <p className="text-xs text-center text-neutral-400">
-        A small transaction fee (≈ 0.000005 SOL) will be deducted from your
-        Devnet wallet.{" "}
+        The connected wallet will sign a Memo Program transaction on {SOLANA_NETWORK}. A small network fee will be deducted.{" "}
         <a
           href="https://faucet.solana.com"
           target="_blank"

@@ -13,8 +13,8 @@ export default function VerifyPage() {
             Verify a Certificate
           </h1>
           <p className="text-neutral-500 text-sm">
-            Upload a PDF and provide the transaction signature to compare its
-            fingerprint with the Solana blockchain record.
+            Open a verification link or provide a transaction signature, then
+            upload the PDF. No wallet is needed to verify a certificate.
           </p>
         </div>
         <Suspense

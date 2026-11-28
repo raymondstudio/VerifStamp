@@ -1,10 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { IssueCertificate } from "@/components/IssueCertificate";
+import { WalletDiagnostics } from "@/components/WalletDiagnostics";
 
 export default function IssuePage() {
+  const [walletReady, setWalletReady] = useState(false);
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
@@ -18,7 +22,10 @@ export default function IssuePage() {
             and record it permanently on Solana Devnet.
           </p>
         </div>
-        <IssueCertificate />
+        <div className="space-y-6">
+          <WalletDiagnostics onReadinessChange={setWalletReady} />
+          <IssueCertificate walletReady={walletReady} />
+        </div>
       </main>
       <Footer />
     </div>

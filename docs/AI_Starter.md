@@ -6,17 +6,17 @@ VeriStamp records a PDF certificate's SHA-256 fingerprint in a signed Solana Dev
 
 ## Architecture
 
-The app uses Next.js 15 App Router, React 18, TypeScript, and Tailwind CSS. Client components use Web Crypto for hashing and Solana Wallet Adapter with the configured Phantom adapter for signing. `@solana/web3.js` submits transactions and retrieves them from the configured Devnet RPC endpoint. The memo format is `VERISTAMP|v1|<reference>|<sha256-hex>`. The transaction signature is used in `/verify?sig=...`; a fresh verifier fetches the transaction from Solana rather than reading the issuer's local history.
+The app uses Next.js 15 App Router, React 18, TypeScript, and Tailwind CSS. Client components use Web Crypto for hashing and Solana Wallet Adapter with Phantom plus wallet-standard discovery for signing. `@solana/web3.js` submits transactions and retrieves them from the configured Devnet RPC endpoint. The app checks the endpoint's genesis hash before chain operations. The memo format is `VERISTAMP|v1|<reference>|<sha256-hex>`. The transaction signature is used in `/verify?sig=...`; the verifier fetches the transaction from Solana and does not need a wallet or issuer history.
 
 No custom Rust/Anchor or Solidity program is used. There is no API server or database. Registration history is a localStorage convenience and is not authoritative.
 
 ## Repository map
 
-- `app/`: Home, issue, verify, history routes, root layout, and global styles.
-- `components/`: Page workflows and shared UI. Start with `IssueCertificate.tsx`, `VerifyCertificate.tsx`, and `WalletContextProvider.tsx`.
+- `app/`: Home, issue, verify, history, getting-started routes, root layout, and global styles.
+- `components/`: Page workflows and shared UI. Start with `IssueCertificate.tsx`, `VerifyCertificate.tsx`, `WalletContextProvider.tsx`, `WalletDiagnostics.tsx`, and `GettingStarted.tsx`.
 - `lib/crypto.ts`: Browser SHA-256 and formatting helpers.
 - `lib/memo.ts`: Memo encoding/parsing, transaction lookup, and hash comparison.
-- `lib/solana.ts`: Devnet RPC, Memo Program ID, and Explorer URLs.
+- `lib/solana.ts`: Devnet-only configuration, genesis validation, Memo Program ID, and Explorer URLs.
 - `lib/storage.ts`: Browser-local registration history.
 - `docs/prd.md`: Product requirements and behavioral scope.
 - `docs/architecture.md`: Current implementation architecture and trust boundaries.
@@ -26,15 +26,16 @@ No custom Rust/Anchor or Solidity program is used. There is no API server or dat
 
 ## Current implementation status
 
-Source code includes PDF selection, browser hashing, a wallet-signed Memo transaction flow, transaction confirmation, chain-backed verification, verification states, an SVG QR code, and local history. These source features must not be described as fully validated until commands and live workflows have actually passed.
+Source code includes Phantom detection through Wallet Adapter, standard wallet discovery, connection/disconnection UI, Devnet RPC and balance diagnostics, an onboarding guide, PDF hashing and preview, a wallet-signed Memo transaction flow, confirmation, chain-backed verification, verification states, an SVG QR code, and local history. The app's RPC cluster is checked against the Devnet genesis hash. Phantom's selected cluster is not exposed to the site, so the user must select Devnet in Phantom and confirm it in the issue readiness panel.
 
-`package.json` is valid and `package-lock.json` is present. The interrupted dependency install had omitted `lucide-react`'s declared type declaration; the package was restored from its exact `0.513.0` archive. `npm ls --depth=0` resolves declared dependencies and reports one extraneous `node-gyp-build` package. TypeScript validation and the production build now pass. The `/verify` query has a Suspense boundary, and RPC fallback errors are surfaced. No automated test script is declared. Vercel deployment and the real wallet flow have not been performed.
+TypeScript validation and the production build pass. The `/verify` query has a Suspense boundary, and the verification URL loads the record before the PDF is selected. No automated test script is declared. A real Chrome Phantom connection, signed Devnet transaction, fresh-session verification of original and modified PDFs, and Vercel deployment remain unverified.
 
 ## Environment setup
 
 Use the Node.js version supported by the project and the npm version available in the repository environment. Copy `.env.example` to `.env.local` if a custom public RPC URL is needed. The supported product network is Solana Devnet.
 
-- `NEXT_PUBLIC_SOLANA_RPC_URL`: optional public HTTPS Devnet JSON-RPC URL. If unset, source falls back to Solana's public Devnet endpoint. Any key embedded in the URL is visible in the browser.
+- `NEXT_PUBLIC_SOLANA_NETWORK=devnet`: the only supported network value.
+- `NEXT_PUBLIC_SOLANA_RPC_URL`: optional public HTTPS Devnet JSON-RPC URL. If unset, source uses `https://api.devnet.solana.com`. The app checks its genesis hash. Any key embedded in the URL is visible in the browser.
 Never put private keys, seed phrases, or server-only secrets in source or any `NEXT_PUBLIC_*` variable.
 
 Once `package.json` is valid and dependencies are installed:
@@ -52,11 +53,11 @@ npm run build
 
 ### Registration
 
-The issuer selects a non-empty PDF up to 10 MiB. The browser computes SHA-256 and creates a versioned memo. Wallet Adapter requests Phantom approval, submits the Memo Program transaction, and waits for confirmation. A success receipt includes the signature, reference, digest, verification URL, and QR code. History is saved locally when available.
+The issuer connects a wallet, confirms Phantom's Devnet setting, and checks RPC health and balance. The issuer selects a non-empty PDF up to 10 MiB. The browser computes SHA-256 and previews the digest and reference. Wallet Adapter requests approval for the Memo Program transaction, which explicitly uses the connected wallet as fee payer and signer. The app waits for confirmation before displaying the signature, reference, digest, verification URL, and QR code. History is saved locally when available.
 
 ### Verification
 
-The verifier opens the signature link or enters a signature and selects a PDF. The browser fetches transaction status and data from Solana, validates the transaction result, Memo Program, memo format, and signer, then hashes the local file. Matching bytes produce `VERIFIED`; different bytes produce `MISMATCH`. Invalid records, unconfirmed transactions, and network failures have separate states.
+The verifier opens the signature link or enters a signature. VeriStamp fetches the transaction and shows its certificate reference before the verifier selects a PDF. The browser validates the transaction result, Memo Program, memo format, and signer, then hashes the local file. Matching bytes produce `VERIFIED`; different bytes produce `MISMATCH`. Invalid records, unconfirmed transactions, and network failures have separate states. A wallet is not required.
 
 ## Development rules for future agents
 

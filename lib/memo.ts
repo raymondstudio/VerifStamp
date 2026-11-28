@@ -17,6 +17,7 @@ import {
   VERISTAMP_VERSION,
   VERISTAMP_SEPARATOR,
   getConnection,
+  assertDevnetConnection,
 } from "./solana";
 import { isValidSha256 } from "./crypto";
 
@@ -108,6 +109,7 @@ export async function fetchVeriStampRecord(
 
   let signatureStatus;
   try {
+    await assertDevnetConnection(connection);
     const statusResponse = await connection.getSignatureStatuses(
       [signature],
       { searchTransactionHistory: true }
@@ -116,7 +118,9 @@ export async function fetchVeriStampRecord(
   } catch (err) {
     console.error("RPC status error:", err);
     throw new Error(
-      "Failed to reach the Solana network. Check your connection and try again."
+      err instanceof Error
+        ? err.message
+        : "Failed to reach the Solana network. Check your connection and try again."
     );
   }
 

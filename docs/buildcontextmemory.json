@@ -3,7 +3,7 @@
     "name": "VeriStamp",
     "description": "A browser application that records PDF SHA-256 fingerprints in Solana Devnet Memo Program transactions and verifies files against those public records.",
     "objective": "Enable independent byte-integrity checks without uploading certificate files or claiming to authenticate issuers.",
-    "status": "Core flows exist in source. The npm lockfile is generated, the incomplete lucide-react package was restored, TypeScript validation passes, and the production build completes. Live-wallet checks and deployment remain unverified.",
+    "status": "Implemented Phantom and wallet-standard discovery, wallet/network diagnostics, Devnet-only RPC validation, onboarding, PDF preview, and independent verification lookup. TypeScript validation and a production build pass; a real Phantom transaction, clean-session file verification, and Vercel deployment remain unverified.",
     "stack": {
       "framework": "Next.js 15 App Router",
       "ui": "React 18, TypeScript, Tailwind CSS 3",
@@ -15,8 +15,8 @@
     }
   },
   "repository_structure": {
-    "app": "Next.js routes: home, issue, verify, history, global layout and CSS",
-    "components": "Wallet UI and issuance, verification, history, and marketing components",
+    "app": "Next.js routes: home, issue, verify, history, getting-started, global layout and CSS",
+    "components": "Wallet UI and diagnostics, onboarding, issuance, verification, history, and marketing components",
     "lib": "Hashing, memo parsing/transactions, Solana configuration, and local history helpers",
     "docs": "Product requirements, architecture, development plan, AI context, and audit"
   },
@@ -26,6 +26,8 @@
     "Keep PDF bytes in the browser; record only a generated reference and SHA-256 digest in the transaction memo.",
     "Use the transaction signature as the public verification lookup handle.",
     "Use localStorage only as a convenience; verification reads Solana directly.",
+    "Reject non-Devnet network configuration and verify the RPC genesis hash before chain reads and issuance.",
+    "Require the user to confirm Phantom is on Devnet because the Wallet Adapter does not expose Phantom's selected cluster.",
     "Do not add a database or API server until global search, accounts, or managed records require one."
   ],
   "memo_format": "VERISTAMP|v1|<certificate-reference>|<64-character-lowercase-sha256>",
@@ -33,23 +35,31 @@
     "components/IssueCertificate.tsx": "Local PDF selection and hashing, Memo transaction construction/submission, confirmation, QR and receipt UI",
     "components/VerifyCertificate.tsx": "Signature input, Solana lookup, local hashing, comparison and verification states",
     "components/WalletContextProvider.tsx": "Phantom adapter and Wallet Adapter RPC provider",
+    "components/WalletDiagnostics.tsx": "Phantom detection, connection, Devnet RPC, balance, and transaction readiness",
+    "components/GettingStarted.tsx": "In-app wallet setup, Devnet onboarding, and help",
     "components/RegistrationHistory.tsx": "Browser-local history UI",
     "lib/crypto.ts": "Web Crypto hashing and display/input helpers",
     "lib/memo.ts": "Memo format, Memo instruction, transaction retrieval and hash comparison",
-    "lib/solana.ts": "Memo Program ID, Devnet RPC connection and Explorer URLs",
+    "lib/solana.ts": "Memo Program ID, Devnet RPC configuration and genesis validation, and Explorer URLs",
     "lib/storage.ts": "localStorage registration history",
     "package.json": "Declared dependencies and npm scripts",
     "README.md": "Developer setup and deployment steps"
   },
   "environment": {
-    "NEXT_PUBLIC_SOLANA_RPC_URL": "Optional public HTTPS Devnet JSON-RPC URL; otherwise code uses Solana's public Devnet endpoint. Any URL token is browser-visible.",
-    "network": "Solana Devnet is fixed in source; only the RPC endpoint is configurable."
+    "NEXT_PUBLIC_SOLANA_NETWORK": "Must be devnet; any other value blocks issue and verification.",
+    "NEXT_PUBLIC_SOLANA_RPC_URL": "Optional public HTTPS Devnet JSON-RPC URL; defaults to https://api.devnet.solana.com. The app checks its genesis hash. Any URL token is browser-visible.",
+    "network": "Solana Devnet only. Phantom's selected network is not exposed to the site and must be confirmed by the user."
   },
   "implemented_features": [
     "App Router pages for issue, verify, and history",
     "Browser SHA-256 fingerprinting",
     "Versioned VeriStamp Memo record construction and parsing",
     "Phantom Wallet Adapter connection and real transaction submission code",
+    "Wallet-standard compatible wallet discovery",
+    "Devnet genesis hash validation and live wallet balance diagnostics",
+    "Getting Started route, Phantom Testnet Mode instructions, and wallet readiness confirmation",
+    "Certificate digest/reference preview before transaction approval",
+    "Verification link fetches its blockchain record before file upload and does not require a wallet",
     "Confirmed-transaction lookup and memo/signer validation code",
     "Verified, mismatch, invalid-record, pending, and network-error UI states",
     "Verification URLs, SVG QR code download, and Explorer links",
@@ -58,8 +68,9 @@
   "incomplete_or_unverified": [
     "npm ls --depth=0 reports node-gyp-build as extraneous from an earlier interrupted install; all declared top-level dependencies resolve.",
     "No automated test suite or test script is declared.",
-    "A live Phantom Devnet issue-and-verify workflow, including a modified PDF, has not been run.",
-    "The live Phantom Devnet workflow, including fresh-session verification of original and modified PDFs, has not been run.",
+    "Phantom appeared in Chrome's toolbar, but app-level detection could not be confirmed because the page surface rendered blank and exposed no accessibility tree.",
+    "A real Devnet transaction with user wallet approval has not been run.",
+    "Fresh-session verification of original and modified PDFs has not been run.",
     "Vercel deployment and post-deployment checks have not been performed."
   ],
   "security_requirements": [
@@ -68,11 +79,12 @@
     "Treat memo contents and hashes as public.",
     "A matching digest proves file-byte correspondence only; it does not prove issuer identity, accreditation, or truth of claims.",
     "Do not treat RPC failure or missing data as a successful verification.",
-    "Do not put secrets in NEXT_PUBLIC_* variables."
+    "Do not put secrets in NEXT_PUBLIC_* variables.",
+    "Do not claim Phantom's cluster is programmatically confirmed; the user checks and confirms Devnet in the onboarding UI."
   ],
   "deployment_requirements": [
     "Install from package.json and commit the generated package-lock.json.",
-    "Set an optional public Devnet RPC endpoint in Vercel if needed.",
+    "Set NEXT_PUBLIC_SOLANA_NETWORK=devnet and a public Devnet RPC endpoint in Vercel.",
     "Build and deploy the Next.js application on Vercel over HTTPS.",
     "Validate wallet signing and verification against a fresh browser context after deployment."
   ],

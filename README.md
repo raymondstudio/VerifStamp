@@ -2,11 +2,15 @@
 
 VeriStamp is a Solana Devnet certificate fingerprint application. It hashes PDF files locally, records a versioned VeriStamp memo transaction, and independently verifies an uploaded PDF against the transaction signature.
 
+## Getting started
+
+New users should begin with the [VeriStamp user guide](docs/USER_GUIDE.md). It covers Phantom installation, Devnet setup and funding, local installation, certificate registration, independent verification, and deployment.
+
 ## Local setup
 
 1. Use a maintained Node.js LTS release compatible with the installed Next.js version.
 2. Run `npm ci` to install the versions pinned in `package-lock.json`.
-3. Copy `.env.example` to `.env.local` when a custom RPC endpoint is needed.
+3. Copy `.env.example` to `.env.local` and set a custom Devnet RPC endpoint if needed.
 4. Run `npm run dev`.
 5. Open `http://localhost:3000`.
 
@@ -16,13 +20,14 @@ No private keys or secret RPC credentials belong in this repository or in Next.j
 
 ## Environment variables
 
-- `NEXT_PUBLIC_SOLANA_RPC_URL` - optional public HTTPS Solana Devnet RPC endpoint. If omitted, Solana's public Devnet endpoint is used.
+- `NEXT_PUBLIC_SOLANA_NETWORK=devnet` - the only supported network.
+- `NEXT_PUBLIC_SOLANA_RPC_URL` - optional public HTTPS Solana Devnet RPC endpoint. If omitted, `https://api.devnet.solana.com` is used. VeriStamp checks the RPC genesis hash before issuing or verifying.
 
 The RPC URL is exposed to browser clients. If it contains a provider key, restrict that key at the provider. Never put a server-only secret or wallet private key in a `NEXT_PUBLIC_*` variable.
 
 ## Wallet and Devnet SOL
 
-Install Phantom in a browser and switch it to Devnet. Connect the wallet through the VeriStamp wallet button. Request Devnet SOL from https://faucet.solana.com if the wallet has no balance.
+Install Phantom, enable Testnet Mode in Developer Settings, and select Solana Devnet. The wallet network is not exposed to the site, so confirm the setting in Phantom before issuing. Open the in-app Help page for setup and diagnostics. Request Devnet SOL from https://faucet.solana.com if the wallet has no balance.
 
 ## Production build
 

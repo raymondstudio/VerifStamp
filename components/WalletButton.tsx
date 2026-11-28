@@ -2,16 +2,27 @@
 
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { WalletReadyState } from "@solana/wallet-adapter-base";
 import { Wallet, ChevronDown, LogOut, Copy, Check } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import { truncateSig } from "@/lib/crypto";
+import Link from "next/link";
+import { useWalletFeedback } from "./WalletContextProvider";
 
 export function WalletButton() {
-  const { connected, publicKey, disconnect, connecting } = useWallet();
+  const { connected, publicKey, disconnect, connecting, wallets } = useWallet();
   const { setVisible } = useWalletModal();
+  const { error, clearError } = useWalletFeedback();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const phantom = wallets.find(({ adapter }) => adapter.name === "Phantom");
+  const phantomInstalled = phantom?.readyState === WalletReadyState.Installed;
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -26,14 +37,47 @@ export function WalletButton() {
 
   if (!connected || !publicKey) {
     return (
-      <button
-        className="btn-primary py-1.5 text-xs"
-        onClick={() => setVisible(true)}
-        disabled={connecting}
-      >
-        <Wallet className="w-3.5 h-3.5" />
-        {connecting ? "Connecting…" : "Connect Wallet"}
-      </button>
+      <div className="relative">
+        <button
+          className="btn-primary py-1.5 text-xs"
+          onClick={() => {
+            clearError();
+            setVisible(true);
+          }}
+          disabled={connecting}
+          aria-busy={connecting}
+        >
+          <Wallet className="w-3.5 h-3.5" />
+          {connecting ? "Connecting…" : "Connect Wallet"}
+        </button>
+        {mounted &&
+          (error ||
+            phantom?.readyState === WalletReadyState.Unsupported ||
+            !phantomInstalled) && (
+            <div className="absolute right-0 mt-2 w-72 rounded-lg border border-neutral-200 bg-white p-3 text-xs shadow-lg z-50">
+              {error ? (
+                <p role="alert" className="text-red-700">
+                  {error}
+                </p>
+              ) : phantom?.readyState === WalletReadyState.Unsupported ? (
+                <p className="text-amber-800">
+                  Phantom is not supported in this browser. Use a supported desktop browser or a compatible Solana wallet.
+                </p>
+              ) : (
+                <p className="text-neutral-700">
+                  Phantom was not detected. Install the browser extension and refresh this page.
+                </p>
+              )}
+              <Link
+                href="/getting-started"
+                className="inline-block mt-2 text-green-800 underline"
+                onClick={clearError}
+              >
+                Wallet setup and troubleshooting
+              </Link>
+            </div>
+          )}
+      </div>
     );
   }
 
@@ -77,8 +121,13 @@ export function WalletButton() {
           </button>
           <button
             className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors"
-            onClick={() => {
-              disconnect();
+            onClick={async () => {
+              try {
+                await disconnect();
+                clearError();
+              } catch (disconnectError) {
+                console.error("Wallet disconnect failed:", disconnectError);
+              }
               setDropdownOpen(false);
             }}
           >

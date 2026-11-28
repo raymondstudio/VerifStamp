@@ -4,21 +4,120 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { WalletReadyState } from "@solana/wallet-adapter-base";
 import { Wallet, ChevronDown, LogOut, Copy, Check } from "lucide-react";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { truncateSig } from "@/lib/crypto";
 import Link from "next/link";
 import { useWalletFeedback } from "./WalletContextProvider";
 
 export function WalletButton() {
-  const { connected, publicKey, disconnect, connecting, wallets } = useWallet();
+  const {
+    connected,
+    publicKey,
+    disconnect,
+    connecting,
+    wallet,
+    wallets,
+    select,
+    connect,
+  } = useWallet();
   const { setVisible } = useWalletModal();
-  const { error, clearError } = useWalletFeedback();
+  const { error, clearError, reportError } = useWalletFeedback();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [mounted, setMounted] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const phantom = wallets.find(({ adapter }) => adapter.name === "Phantom");
   const phantomInstalled = phantom?.readyState === WalletReadyState.Installed;
+
+  const requestConnection = useCallback(async () => {
+    const adapterName = wallet?.adapter.name ?? null;
+    console.info("[VeriStamp wallet] Wallet adapter state before connection", {
+      selectedWallet: adapterName,
+      readyState: wallet?.readyState ?? null,
+      adapterConnected: wallet?.adapter.connected ?? false,
+      connected,
+      connecting,
+      publicKey: publicKey?.toBase58() ?? null,
+    });
+
+    if (!wallet) {
+      console.error("[VeriStamp wallet] Cannot connect: no wallet adapter is selected.");
+      reportError("Select an installed Solana wallet before connecting.");
+      return;
+    }
+
+    try {
+      await connect();
+    } catch (connectionError) {
+      console.error("[VeriStamp wallet] Connection request rejected", connectionError);
+      const message =
+        connectionError instanceof Error
+          ? connectionError.message
+          : "The wallet request failed.";
+      reportError(
+        /rejected|cancelled|canceled|declined/i.test(message)
+          ? "The wallet request was rejected. Approve the request in Phantom or try connecting again."
+          : message
+      );
+    }
+  }, [
+    connect,
+    connected,
+    connecting,
+    publicKey,
+    reportError,
+    wallet,
+  ]);
+
+  const connectableWallet = wallets.find(
+    ({ readyState }) =>
+      readyState === WalletReadyState.Installed ||
+      readyState === WalletReadyState.Loadable
+  );
+  const preferredWallet =
+    phantom &&
+    (phantom.readyState === WalletReadyState.Installed ||
+      phantom.readyState === WalletReadyState.Loadable)
+      ? phantom
+      : connectableWallet;
+
+  function handleConnectClick() {
+    console.info("[VeriStamp wallet] Connect button clicked");
+    clearError();
+
+    if (connecting) return;
+
+    if (
+      wallet &&
+      (wallet.readyState === WalletReadyState.Installed ||
+        wallet.readyState === WalletReadyState.Loadable)
+    ) {
+      void requestConnection();
+      return;
+    }
+
+    if (preferredWallet) {
+      console.info("[VeriStamp wallet] Wallet adapter state before connection", {
+        selectedWallet: wallet?.adapter.name ?? null,
+        readyState: wallet?.readyState ?? null,
+        phantomReadyState: phantom?.readyState ?? null,
+        connected,
+        connecting,
+        publicKey: publicKey?.toBase58() ?? null,
+      });
+      select(preferredWallet.adapter.name);
+      return;
+    }
+
+    console.info("[VeriStamp wallet] No installed wallet adapter is ready; opening wallet picker.", {
+      phantomReadyState: phantom?.readyState ?? null,
+      availableWallets: wallets.map(({ adapter, readyState }) => ({
+        name: adapter.name,
+        readyState,
+      })),
+    });
+    setVisible(true);
+  }
 
   useEffect(() => {
     setMounted(true);
@@ -40,10 +139,7 @@ export function WalletButton() {
       <div className="relative">
         <button
           className="btn-primary py-1.5 text-xs"
-          onClick={() => {
-            clearError();
-            setVisible(true);
-          }}
+          onClick={handleConnectClick}
           disabled={connecting}
           aria-busy={connecting}
         >
